@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Super Tablas: Batalla contra Bowser</title>
+
+<style>
+:root{
+  --sky:#5c94fc;
+  --grass:#16a516;
+  --brick:#b94a22;
+  --coin:#ffd93d;
+  --danger:#ff3b3b;
+  --dark:#111827;
+  --panel:rgba(0,0,0,.35);
+  --white:#fff;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  min-height:100vh;
+  font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255,255,255,.45) 0 45px, transparent 46px),
+    radial-gradient(circle at 85% 25%, rgba(255,255,255,.35) 0 35px, transparent 36px),
+    linear-gradient(var(--sky) 0 72%, var(--grass) 72% 100%);
+  color:white;
+  text-align:center;
+  overflow-x:hidden;
+}
+
+body.boss-active{
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255,255,255,.2) 0 45px, transparent 46px),
+    radial-gradient(circle at 85% 25%, rgba(255,255,255,.15) 0 35px, transparent 36px),
+    linear-gradient(#1f2937 0 72%, #14532d 72% 100%);
+}
+
+body.shake{
+  animation:shake .25s linear 4;
+}
+
+@keyframes shake{
+  0%{transform:translate(0,0)}
+  25%{transform:translate(5px,-4px)}
+  50%{transform:translate(-5px,4px)}
+  75%{transform:translate(4px,4px)}
+  100%{transform:translate(0,0)}
+}
+
+header{
+  padding:16px;
+  background:rgba(0,0,0,.25);
+  box-shadow:0 4px 10px rgba(0,0,0,.25);
+}
+
+h1{
+  margin:0;
+  font-size:clamp(1.5rem, 6vw, 2.4rem);
+  text-shadow:3px 3px 0 #000;
+}
+
+main{
+  width:min(980px, 96%);
+  margin:auto;
+  padding:18px 0 40px;
+}
+
+.card{
+  background:var(--panel);
+  border:3px solid rgba(255,255,255,.85);
+  border-radius:22px;
+  padding:18px;
+  box-shadow:0 12px 25px rgba(0,0,0,.28);
+  backdrop-filter:blur(4px);
+}
+
+.hidden{display:none!important}
+
+input,select,button{
+  font:inherit;
+  border:none;
+  border-radius:14px;
+  padding:12px 16px;
+}
+
+input,select{
+  width:min(320px, 95%);
+  margin:8px;
+  text-align:center;
+  background:#fff;
+  color:#111;
+}
+
+button{
+  cursor:pointer;
+  font-weight:800;
+  color:white;
+  background:#e63946;
+  box-shadow:0 5px 0 #8b1f29;
+  transition:.12s;
+}
+
+button:active{
+  transform:translateY(4px);
+  box-shadow:0 1px 0 #8b1f29;
+}
+
+.btn-green{background:#20b15a; box-shadow:0 5px 0 #0e6b34}
+.btn-blue{background:#2563eb; box-shadow:0 5px 0 #153c91}
+.btn-yellow{background:#f59e0b; box-shadow:0 5px 0 #92400e}
+.btn-gray{background:#374151; box-shadow:0 5px 0 #111827}
+
+.hud{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:10px;
+  margin-bottom:14px;
+}
+
+.hud-item{
+  background:rgba(0,0,0,.35);
+  border:2px solid rgba(255,255,255,.55);
+  border-radius:16px;
+  padding:10px 6px;
+  font-weight:900;
+}
+
+.grid-game{
+  display:grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap:16px;
+  align-items:start;
+}
+
+.world{
+  position:relative;
+  min-height:390px;
+  background:linear-gradient(#5c94fc 0 72%, #16a516 72% 100%);
+  border:4px solid white;
+  border-radius:20px;
+  overflow:hidden;
+}
+
+body.boss-active .world{
+  background:linear-gradient(#111827 0 72%, #14532d 72% 100%);
+}
+
+.cloud{
+  position:absolute;
+  background:white;
+  border-radius:999px;
+  opacity:.9;
+}
+.cloud:before,.cloud:after{
+  content:"";
+  position:absolute;
+  background:white;
+  border-radius:50%;
+}
+.cloud.one{width:90px;height:32px;left:20px;top:35px}
+.cloud.one:before{width:40px;height:40px;left:10px;top:-20px}
+.cloud.one:after{width:46px;height:46px;right:8px;top:-25px}
+.cloud.two{width:110px;height:36px;right:24px;top:80px}
+.cloud.two:before{width:52px;height:52px;left:12px;top:-28px}
+.cloud.two:after{width:45px;height:45px;right:12px;top:-22px}
+
+.mario {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  transform: translateX(-50%) scale(0.3); /* Inicia en tamaño Mini */
+  transform-origin: bottom center;       /* Crece manteniendo los pies en el suelo */
+  width: 120px;                          /* Proporciones perfectas para tu marioBros.png */
+  height: 160px;
+  filter: drop-shadow(3px 6px 0 rgba(0,0,0,.25));
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+body.boss-active .mario {
+  left: 28%;
+}
+
+.mario.hit {
+  animation: marioHit .45s linear;
+}
+
+
+@keyframes marioHit{
+  0%,100%{filter:drop-shadow(3px 6px 0 rgba(0,0,0,.25))}
+  25%{filter:brightness(2) drop-shadow(3px 6px 0 rgba(0,0,0,.25)); transform:translateX(-50%) translateY(-8px)}
+  50%{transform:translateX(-50%) translateY(8px)}
+  75%{transform:translateX(-50%) translateY(-5px)}
+}
+
+.pixel {
+  background: transparent;
+  opacity: 1 !important; 
+  border-radius: 2px;
+}
+
+
+
+
+/* Colores de la paleta original de Mario */
+.red { background: #e31b23 }
+.skin { background: #ffcc99 }
+.blue { background: #1d4ed8 }
+.brown { background: #7c2d12 }
+.yellow { background: #ffd93d }
+.black { background: #111 }
+
+.bowser {
+  position: absolute;
+  right: -140px;
+  bottom: 120px; /* Aumenta este valor para subirlo más (antes estaba en 75px) */
+  width: 180px;  /* Aumenta este valor para hacerlo más grande (puedes probar 180px o 200px) */
+  height: auto;
+  filter: drop-shadow(5px 8px 0 rgba(0,0,0,.35));
+  transition: 1s ease;
+  display: none;
+}
+
+.bowser.show {
+  display: block; /* La imagen aparece cuando Bowser entra */
+  right: 13%;
+  animation: bossBreath .7s infinite alternate;
+}
+
+@keyframes bossBreath{
+  from{transform:translateY(0) scale(1)}
+  to{transform:translateY(-7px) scale(1.04)}
+}
+
+@keyframes bossHurt{
+  0%,100%{transform:translateX(0)}
+  25%{transform:translateX(18px)}
+  50%{transform:translateX(-12px)}
+  75%{transform:translateX(10px)}
+}
+
+.fireball{
+  position:absolute;
+  bottom:175px;
+  left:34%;
+  font-size:2.2rem;
+  animation:fireball .55s ease-in forwards;
+  z-index:5;
+}
+
+@keyframes fireball{
+  from{left:34%; transform:scale(.8)}
+  to{left:72%; transform:scale(1.2)}
+}
+
+.bowser-fire{
+  position:absolute;
+  bottom:175px;
+  right:28%;
+  font-size:2.5rem;
+  animation:bowserFire .55s ease-in forwards;
+  z-index:5;
+}
+
+@keyframes bowserFire{
+  from{right:28%; transform:scale(.8)}
+  to{right:66%; transform:scale(1.2)}
+}
+
+.block{
+  position:absolute;
+  width:46px;
+  height:46px;
+  background:var(--brick);
+  border:3px solid #7a2714;
+  box-shadow:inset 0 0 0 4px rgba(255,255,255,.12);
+}
+.block.b1{bottom:28px;left:18px}
+.block.b2{bottom:28px;left:64px}
+.block.b3{bottom:28px;right:18px}
+.block.b4{bottom:28px;right:64px}
+
+.coin-float, .life-float, .steal-float{
+  position:absolute;
+  font-size:2rem;
+  animation:floatUp .9s ease-out forwards;
+  pointer-events:none;
+  z-index:10;
+}
+
+.steal-float{color:#ffd93d;font-weight:1000;text-shadow:2px 2px #000}
+
+@keyframes floatUp{
+  from{opacity:1; transform:translateY(0) scale(1)}
+  to{opacity:0; transform:translateY(-70px) scale(1.3)}
+}
+
+.question-box{
+  background:rgba(0,0,0,.28);
+  border:3px solid rgba(255,255,255,.7);
+  border-radius:20px;
+  padding:18px;
+}
+
+.player-line{
+  margin-bottom:10px;
+  font-size:1.1rem;
+  font-weight:800;
+}
+
+.question{
+  font-size:clamp(2.4rem, 12vw, 4rem);
+  font-weight:1000;
+  text-shadow:3px 3px #000;
+  margin:10px 0 18px;
+}
+
+.answers{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+}
+
+.answers button{
+  min-height:64px;
+  font-size:1.6rem;
+  background:#f97316;
+  box-shadow:0 5px 0 #9a3412;
+}
+
+.message{
+  min-height:38px;
+  margin-top:14px;
+  font-size:1.2rem;
+  font-weight:900;
+}
+
+.progress-wrap{
+  height:22px;
+  background:rgba(0,0,0,.35);
+  border:2px solid white;
+  border-radius:999px;
+  overflow:hidden;
+  margin:14px 0;
+}
+.progress{
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,#ffd93d,#f97316);
+  transition:.3s;
+}
+
+.boss-health-box{
+  display:none;
+  margin-bottom:12px;
+}
+body.boss-active .boss-health-box{
+  display:block;
+}
+
+.boss-health-label{
+  font-weight:1000;
+  color:#ffdddd;
+  text-shadow:2px 2px #000;
+  margin-bottom:4px;
+}
+
+.boss-health-wrap{
+  height:24px;
+  background:#111;
+  border:2px solid white;
+  border-radius:999px;
+  overflow:hidden;
+}
+
+.boss-health{
+  height:100%;
+  width:100%;
+  background:linear-gradient(90deg,#ef4444,#f97316);
+  transition:.35s;
+}
+
+.boss-title{
+  font-size:4.8rem;
+  animation:bossMove .8s infinite alternate;
+}
+@keyframes bossMove{
+  from{transform:translateX(-8px)}
+  to{transform:translateX(8px)}
+}
+
+.medal{
+  font-size:4rem;
+  margin:10px;
+}
+
+.small{
+  opacity:.9;
+  font-size:.95rem;
+}
+
+@media(max-width:760px){
+  .hud{grid-template-columns:repeat(2,1fr)}
+  .grid-game{grid-template-columns:1fr}
+  .world{min-height:330px}
+  .answers{grid-template-columns:1fr}
+  .bowser.show{right:4%;font-size:5.5rem}
+  body.boss-active .mario{left:23%}
+}
+</style>
+</head>
+
+<body>
+  <button id="muteBtn" class="btn-gray" onclick="toggleMute()" style="position: fixed; top: 15px; right: 15px; z-index: 9999; padding: 10px 14px; font-size: 0.9rem;">🔊 Música</button>
+<header>
+  <h1>🍄 Super Tablas: Batalla contra Bowser</h1>
+</header>
+
+<main>
+
+<section id="startScreen" class="card">
+  <h2>Bienvenido a la aventura</h2>
+  <p>Escribe tu nombre, elige una tabla y prepárate: Bowser aparecerá después de 5 preguntas.</p>
+
+  <input id="playerName" type="text" placeholder="Escribe tu nombre" maxlength="18" />
+
+  <br>
+
+  <select id="tableSelect">
+    <option value="">Elige una tabla</option>
+    <option value="1">Tabla del 1</option>
+    <option value="2">Tabla del 2</option>
+    <option value="3">Tabla del 3</option>
+    <option value="4">Tabla del 4</option>
+    <option value="5">Tabla del 5</option>
+    <option value="6">Tabla del 6</option>
+    <option value="7">Tabla del 7</option>
+    <option value="8">Tabla del 8</option>
+    <option value="9">Tabla del 9</option>
+    <option value="10">Tabla del 10</option>
+  </select>
+
+  <br><br>
+
+  <label>
+    <input id="timerMode" type="checkbox" checked />
+    Activar modo contrarreloj
+  </label>
+
+  <br><br>
+
+  <button class="btn-green" onclick="startGame()">🚀 Iniciar misión</button>
+
+  <p class="small" id="recordText"></p>
+</section>
+
+<section id="gameScreen" class="hidden">
+
+  <div class="hud">
+    <div class="hud-item">❤️ Vidas: <span id="lives">3</span></div>
+    <div class="hud-item">🪙 Monedas: <span id="coins">0</span></div>
+    <div class="hud-item">🔥 Racha: <span id="streak">0</span></div>
+    <div class="hud-item">⏱ Tiempo: <span id="time">--</span></div>
+    <div class="hud-item">⭐ Puntos: <span id="score">0</span></div>
+  </div>
+
+  <div class="grid-game">
+    <div class="world card">
+      <div class="cloud one"></div>
+      <div class="cloud two"></div>
+
+      <div id="mario" class="mario"></div>
+      <img id="bowser" class="bowser" src="bowser.png" alt="Bowser" />
+
+      <div class="block b1"></div>
+      <div class="block b2"></div>
+      <div class="block b3"></div>
+      <div class="block b4"></div>
+    </div>
+
+    <div class="question-box">
+      <div class="player-line">Jugador: <span id="playerShow"></span></div>
+      <div id="phaseText">Fase 1: tabla en orden</div>
+
+      <div class="boss-health-box">
+        <div class="boss-health-label">🐢 Vida de Bowser</div>
+        <div class="boss-health-wrap">
+          <div id="bossHealth" class="boss-health"></div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div id="progress" class="progress"></div>
+      </div>
+
+      <div id="question" class="question">3 x 4</div>
+
+      <div id="answers" class="answers"></div>
+
+      <div id="message" class="message"></div>
+    </div>
+  </div>
+</section>
+
+<section id="bossScreen" class="card hidden">
+  <div class="boss-title">🐢🔥</div>
+  <h2>¡¡BOWSER HA APARECIDO!!</h2>
+  <p>Ahora el tiempo baja a <strong>6 segundos</strong>. Si fallas, Bowser te quita una vida y 20 monedas.</p>
+  <p>Si respondes <strong>5 seguidas</strong>, recuperas <strong>+1 vida</strong>.</p>
+  <button class="btn-yellow" onclick="startBoss()">⚔️ Enfrentar a Bowser</button>
+</section>
+
+<section id="endScreen" class="card hidden">
+  <div id="medal" class="medal">🥇</div>
+  <h2 id="endTitle">¡Misión completada!</h2>
+  <p id="finalStats"></p>
+  <button class="btn-green" onclick="restart()">Jugar otra vez</button>
+  <button class="btn-blue" onclick="goHome()">Cambiar jugador o tabla</button>
+</section>
+
+</main>
+
+<script>
+let player = "";
+let table = 0;
+let current = 1;
+let phase = 1;
+let lives = 3;
+let coins = 0;
+let streak = 0;
+let score = 0;
+let correct = 0;
+let errors = 0;
+let totalQuestions = 20;
+let bossAppearAfter = 5;
+let bossQuestion = 0;
+let bossLife = 15;
+let bossMaxLife = 15;
+let bowserHasAppeared = false;
+let suspenseInterval = null;
+let bossMode = false;
+let timerEnabled = false;
+let timeLeft = 10;
+let timer = null;
+let currentAnswer = 0;
+
+const marioPattern = [
+  "", "", "red", "red", "red", "red", "", "",
+  "", "red", "red", "red", "red", "red", "red", "",
+  "", "brown", "skin", "skin", "skin", "black", "", "",
+  "brown", "skin", "brown", "skin", "skin", "skin", "", "",
+  "", "brown", "skin", "skin", "skin", "", "", "",
+  "", "", "red", "blue", "blue", "red", "", "",
+  "", "red", "blue", "yellow", "yellow", "blue", "red", "",
+  "red", "red", "blue", "blue", "blue", "blue", "red", "red",
+  "", "", "brown", "brown", "brown", "brown", "", "",
+  "", "brown", "brown", "", "", "brown", "brown", ""
+];
+
+function buildMario(){
+  const mario = document.getElementById("mario");
+  // Coloca tu imagen real manteniendo los píxeles limpios y definidos (pixelated)
+  mario.innerHTML = `<img src="marioBros.png" alt="Mario" style="width:100%; height:100%; object-fit:contain; image-rendering:pixelated;">`;
+  updateMarioSize();
+}
+
+function updateMarioSize() {
+  let maxPreguntasCrecimiento = bossAppearAfter; // 5 preguntas
+  let progreso = Math.min(correct, maxPreguntasCrecimiento) / maxPreguntasCrecimiento;
+  let escalaActual = 0.3 + (progreso * 0.7); 
+  const mario = document.getElementById("mario");
+  if(mario) {
+    mario.style.transform = `translateX(-50%) scale(${escalaActual})`;
+  }
+}
+
+function revealMarioPiece(){
+  const pieces = [...document.querySelectorAll(".pixel")].filter(p => p.style.visibility !== "hidden" && !p.classList.contains("show"));
+  if(pieces.length > 0){
+    pieces[0].classList.add("show");
+  }
+}
+
+function playTone(freq, duration, type="sine", volume=.08){
+  if(!window.audioCtx) {
+    window.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if(window.audioCtx.state === 'suspended') window.audioCtx.resume();
+
+  const osc = window.audioCtx.createOscillator();
+  const gain = window.audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, window.audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume, window.audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.00001, window.audioCtx.currentTime + duration/1000);
+  osc.connect(gain);
+  gain.connect(window.audioCtx.destination);
+  osc.start();
+  osc.stop(window.audioCtx.currentTime + duration/1000);
+}
+
+function playSound(type){
+  if(type === "good"){
+    playTone(660,100,"square",.06);
+    setTimeout(()=>playTone(880,120,"square",.06),90);
+  }else if(type === "grow"){
+    // 🍄 Sonido de hongo (Arpegio rápido ascendente)
+    let notas = [330, 392, 523, 659, 784, 1047];
+    notas.forEach((freq, index) => {
+      setTimeout(() => playTone(freq, 70, "square", .04), index * 45);
+    });
+  }else if(type === "bad"){
+    playTone(180,240,"sawtooth",.07);
+  }else if(type === "win"){
+    playTone(520,100,"square",.06);
+    setTimeout(()=>playTone(780,100,"square",.06),100);
+    setTimeout(()=>playTone(1040,180,"square",.06),200);
+  }else if(type === "roar"){
+    playRoar();
+  }else if(type === "fire"){
+    playTone(120,170,"sawtooth",.08);
+    setTimeout(()=>playTone(90,170,"sawtooth",.08),130);
+  }else if(type === "life"){
+    playTone(700,100,"triangle",.07);
+    setTimeout(()=>playTone(1000,150,"triangle",.07),110);
+  }
+}
+
+function playRoar(){
+  const audio = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = "sawtooth";
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  gain.gain.value = .11;
+  osc.frequency.setValueAtTime(120, audio.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(55, audio.currentTime + .8);
+  osc.start();
+  setTimeout(()=>{osc.stop(); audio.close();}, 850);
+}
+
+function startGame(){
+// 🎵 ACTIVAR MÚSICA EN BUCLE Y VOLUMEN PROPORCIONAL
+  if (!window.bgMusic) {
+    window.bgMusic = new Audio("sonidoTetris.mp3");
+    window.bgMusic.loop = true;
+    window.bgMusic.volume = 0.12; // Volumen ambiental perfecto
+  }
+  window.bgMusic.muted = musicMuted; // 👈 NUEVO: Asegura que respete el botón desde el inicio
+  window.bgMusic.play().catch(e => console.log("Esperando interacción:", e));
+
+  player = document.getElementById("playerName").value.trim();
+  table = Number(document.getElementById("tableSelect").value);
+  timerEnabled = document.getElementById("timerMode").checked;
+
+  if(!player){
+    alert("Primero escribe tu nombre.");
+    return;
+  }
+  if(!table){
+    alert("Primero elige una tabla.");
+    return;
+  }
+
+  current = 1;
+  phase = 1;
+  lives = 3;
+  coins = 0;
+  streak = 0;
+  score = 0;
+  correct = 0;
+  errors = 0;
+  bossQuestion = 0;
+  bossLife = bossMaxLife;
+  bossMode = false;
+  bowserHasAppeared = false;
+  stopSuspense();
+
+  document.body.classList.remove("boss-active");
+  document.getElementById("bowser").classList.remove("show");
+
+  buildMario();
+  show("gameScreen");
+  hide("startScreen");
+  hide("endScreen");
+  hide("bossScreen");
+
+  document.getElementById("playerShow").textContent = player;
+  updateHud();
+  nextQuestion();
+}
+
+function nextQuestion(){
+  clearInterval(timer);
+
+  if(!bowserHasAppeared && correct >= bossAppearAfter){
+    showBowserEntranceDuringGame();
+    return;
+  }
+
+  if(correct >= totalQuestions || (bossMode && bossLife <= 0)){
+    finishGame(true);
+    return;
+  }
+
+  let multiplier;
+
+  if(bossMode){
+    multiplier = Math.floor(Math.random() * 10) + 1;
+    document.getElementById("phaseText").textContent = "⚔️ Bowser está atacando durante la misión";
+  } else if(phase === 1){
+    multiplier = current;
+    document.getElementById("phaseText").textContent = "Fase 1: tabla en orden";
+  } else {
+    multiplier = Math.floor(Math.random() * 10) + 1;
+    document.getElementById("phaseText").textContent = "Fase 2: tabla en desorden";
+  }
+
+  currentAnswer = table * multiplier;
+  document.getElementById("question").textContent = `${table} x ${multiplier}`;
+  document.getElementById("message").textContent = "";
+
+  createAnswers(currentAnswer);
+  startTimer();
+}
+
+function createAnswers(answer){
+  const answersDiv = document.getElementById("answers");
+  answersDiv.innerHTML = "";
+
+  let options = [answer];
+
+  while(options.length < 4){
+    let wrong = answer + (Math.floor(Math.random() * 11) - 5) * Math.max(table,1);
+    if(wrong <= 0) wrong = Math.floor(Math.random() * 100) + 1;
+    if(!options.includes(wrong)) options.push(wrong);
+  }
+
+  options.sort(()=>Math.random() - .5);
+
+  options.forEach(option=>{
+    const btn = document.createElement("button");
+    btn.textContent = option;
+    btn.onclick = () => checkAnswer(option);
+    answersDiv.appendChild(btn);
+  });
+}
+
+function checkAnswer(option){
+  clearInterval(timer);
+
+  if(option === currentAnswer){
+    correct++;
+    coins += bossMode ? 15 : 10;
+    streak++;
+    score += 100 + (streak * 10);
+
+    if(bossMode){
+      bossLife--;
+      bossQuestion++;
+      marioAttack();
+      updateBossHealth();
+      document.getElementById("message").textContent = "🔥 ¡Mario atacó a Bowser!";
+    }else{
+      updateMarioSize(); // 🍄 Hace crecer la imagen con cada respuesta correcta
+      spawnCoin("🪙");
+      document.getElementById("message").textContent = "✅ ¡Muy bien!";
+    }
+
+    if(streak > 0 && streak % 5 === 0){
+      coins += 30;
+      if(lives < 5){
+        lives++;
+        spawnLife();
+        document.getElementById("message").textContent = `✨ ¡5 seguidas! +1 vida y +30 monedas`;
+        playSound("life");
+      }else{
+        document.getElementById("message").textContent = `✨ ¡5 seguidas! Vida llena y +30 monedas`;
+        playSound("win");
+      }
+    }else{
+      // 🍄 Suena "good" si está peleando con Bowser, o "grow" si está en crecimiento normal
+      playSound(bossMode ? "good" : "grow");
+    }
+
+    if(bossMode && bossLife <= 0){
+      setTimeout(()=>finishGame(true), 900);
+      updateHud();
+      return;
+    }
+
+    if(!bossMode && phase === 1){
+      current++;
+      if(current > 10){
+        phase = 2;
+        current = 1;
+      }
+    }
+
+    updateHud();
+    setTimeout(nextQuestion, bossMode ? 850 : 700);
+
+  }else{
+    handleWrong("❌ Bowser aprovechó tu error.");
+  }
+}
+
+function handleWrong(text){
+  clearInterval(timer);
+  lives--;
+  errors++;
+  streak = 0;
+
+  if(bossMode){
+    const lost = Math.min(20, coins);
+    coins = Math.max(0, coins - 20);
+    bowserAttack();
+    stealCoins(lost);
+    document.getElementById("message").textContent = `${text} -${lost} monedas 🪙`;
+    playSound("fire");
+  }else{
+    document.getElementById("message").textContent = "❌ Ups, inténtalo con calma.";
+    playSound("bad");
+  }
+
+  updateHud();
+
+  if(lives <= 0){
+    setTimeout(()=>finishGame(false), 800);
+  }else{
+    setTimeout(nextQuestion, bossMode ? 1000 : 900);
+  }
+}
+
+function startTimer(){
+  if(!timerEnabled){
+    document.getElementById("time").textContent = "--";
+    return;
+  }
+
+  timeLeft = bossMode ? 6 : 10;
+  document.getElementById("time").textContent = timeLeft;
+
+  timer = setInterval(()=>{
+    timeLeft--;
+    document.getElementById("time").textContent = timeLeft;
+
+    if(timeLeft <= 0){
+      handleWrong("⏱ Se acabó el tiempo y Bowser atacó.");
+    }
+  }, 1000);
+}
+
+function updateHud(){
+  document.getElementById("lives").textContent = lives;
+  document.getElementById("coins").textContent = coins;
+  document.getElementById("streak").textContent = streak;
+  document.getElementById("score").textContent = score;
+
+  const total = totalQuestions;
+  const value = correct;
+  document.getElementById("progress").style.width = Math.min(100, (value / total) * 100) + "%";
+  updateBossHealth();
+}
+
+function updateBossHealth(){
+  const pct = Math.max(0, (bossLife / bossMaxLife) * 100);
+  document.getElementById("bossHealth").style.width = pct + "%";
+}
+
+function spawnCoin(symbol="🪙"){
+  const world = document.querySelector(".world");
+  const coin = document.createElement("div");
+  coin.className = "coin-float";
+  coin.textContent = symbol;
+  coin.style.left = (Math.random() * 70 + 15) + "%";
+  coin.style.top = "55%";
+  world.appendChild(coin);
+  setTimeout(()=>coin.remove(), 900);
+}
+
+function spawnLife(){
+  const world = document.querySelector(".world");
+  const life = document.createElement("div");
+  life.className = "life-float";
+  life.textContent = "❤️ +1";
+  life.style.left = "42%";
+  life.style.top = "42%";
+  world.appendChild(life);
+  setTimeout(()=>life.remove(), 900);
+}
+
+function stealCoins(amount){
+  const world = document.querySelector(".world");
+  const steal = document.createElement("div");
+  steal.className = "steal-float";
+  steal.textContent = `🪙 -${amount}`;
+  steal.style.left = "42%";
+  steal.style.top = "50%";
+  world.appendChild(steal);
+  setTimeout(()=>steal.remove(), 900);
+}
+
+function marioAttack(){
+  const world = document.querySelector(".world");
+  const fire = document.createElement("div");
+  fire.className = "fireball";
+  fire.textContent = "🔥";
+  world.appendChild(fire);
+
+  const bowser = document.getElementById("bowser");
+  setTimeout(()=>{
+    bowser.classList.add("hurt");
+    playSound("fire");
+  }, 430);
+
+  setTimeout(()=>{
+    fire.remove();
+    bowser.classList.remove("hurt");
+  }, 800);
+}
+
+function bowserAttack(){
+  const world = document.querySelector(".world");
+  const fire = document.createElement("div");
+  fire.className = "bowser-fire";
+  fire.textContent = "🔥";
+  world.appendChild(fire);
+
+  const mario = document.getElementById("mario");
+  setTimeout(()=>{
+    mario.classList.add("hit");
+    document.body.classList.add("shake");
+  }, 420);
+
+  setTimeout(()=>{
+    fire.remove();
+    mario.classList.remove("hit");
+    document.body.classList.remove("shake");
+  }, 850);
+}
+
+function showBossScreen(){
+  clearInterval(timer);
+  hide("gameScreen");
+  show("bossScreen");
+  document.body.classList.add("boss-active", "shake");
+  playSound("roar");
+  startSuspense();
+  setTimeout(()=>document.body.classList.remove("shake"), 1100);
+}
+
+function startBoss(){
+  bossMode = true;
+  bowserHasAppeared = true;
+  bossQuestion = 0;
+  bossLife = bossMaxLife;
+  lives = Math.max(lives, 1);
+  hide("bossScreen");
+  show("gameScreen");
+
+  document.body.classList.add("boss-active", "shake");
+  const bowser = document.getElementById("bowser");
+  setTimeout(()=>bowser.classList.add("show"), 100);
+  playSound("roar");
+  startSuspense();
+
+  document.getElementById("message").textContent = "🐢 ¡Bowser ruge y reta a Mario!";
+  updateHud();
+
+  setTimeout(()=>{
+    document.body.classList.remove("shake");
+    nextQuestion();
+  }, 1300);
+}
+
+function showBowserEntranceDuringGame(){
+  clearInterval(timer);
+  bossMode = true;
+  bowserHasAppeared = true;
+  bossQuestion = 0;
+  bossLife = bossMaxLife;
+
+  document.body.classList.add("boss-active", "shake");
+  const bowser = document.getElementById("bowser");
+  bowser.classList.add("show");
+
+  document.getElementById("phaseText").textContent = "🐢 ¡Bowser apareció!";
+  document.getElementById("question").textContent = "⚠️";
+  document.getElementById("answers").innerHTML = "";
+  document.getElementById("message").textContent = "¡¡BOWSER HA APARECIDO!! Ahora el tiempo baja y puede robar monedas.";
+
+  playSound("roar");
+  startSuspense();
+  updateHud();
+
+  setTimeout(()=>{
+    document.body.classList.remove("shake");
+    nextQuestion();
+  }, 2500);
+}
+
+function startSuspense(){
+  stopSuspense();
+  suspenseInterval = setInterval(()=>{
+    playTone(95, 220, "sawtooth", .035);
+    setTimeout(()=>playTone(70, 260, "sawtooth", .03), 260);
+  }, 1200);
+}
+
+function stopSuspense(){
+  if(suspenseInterval){
+    clearInterval(suspenseInterval);
+    suspenseInterval = null;
+  }
+}
+
+function finishGame(win){
+  clearInterval(timer);
+  hide("gameScreen");
+  hide("bossScreen");
+  show("endScreen");
+
+  document.body.classList.remove("boss-active", "shake");
+  document.getElementById("bowser").classList.remove("show");
+  stopSuspense();
+
+  let medal = "🥉";
+  let title = "Buen intento";
+
+  if(win && errors === 0){
+    medal = "👑";
+    title = "¡Corona del Reino!";
+    playSound("win");
+  }else if(win && errors <= 3){
+    medal = "🥇";
+    title = "¡Bowser fue derrotado!";
+    playSound("win");
+  }else if(win){
+    medal = "🥈";
+    title = "¡Misión completada!";
+    playSound("win");
+  }
+
+  if(!win){
+    medal = "💪";
+    title = "Bowser ganó esta vez...";
+    playSound("bad");
+  }
+
+  document.getElementById("medal").textContent = medal;
+  document.getElementById("endTitle").textContent = title;
+
+  document.getElementById("finalStats").innerHTML =
+    `<strong>${player}</strong>, hiciste <strong>${score}</strong> puntos.<br>
+    Monedas finales: <strong>${coins}</strong> 🪙<br>
+    Aciertos: <strong>${correct}</strong> ✅<br>
+    Errores: <strong>${errors}</strong> ❌<br>
+    Racha final: <strong>${streak}</strong> 🔥`;
+
+  saveRecord();
+}
+
+function saveRecord(){
+  const key = "superTablasRecordBowser";
+  const old = Number(localStorage.getItem(key) || 0);
+
+  if(score > old){
+    localStorage.setItem(key, score);
+  }
+}
+
+function loadRecord(){
+  const record = localStorage.getItem("superTablasRecordBowser") || 0;
+  document.getElementById("recordText").textContent = `Récord guardado: ${record} puntos`;
+}
+
+function restart(){
+  startGame();
+}
+
+function goHome(){
+  hide("endScreen");
+  hide("gameScreen");
+  hide("bossScreen");
+  document.body.classList.remove("boss-active", "shake");
+  document.getElementById("bowser").classList.remove("show");
+  stopSuspense();
+  show("startScreen");
+  loadRecord();
+}
+
+function show(id){
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function hide(id){
+  document.getElementById(id).classList.add("hidden");
+}
+
+buildMario();
+loadRecord();
+
+// Variable global para controlar el estado del silenciador
+let musicMuted = false;
+
+function toggleMute() {
+  musicMuted = !musicMuted;
+  const btn = document.getElementById("muteBtn");
+  
+  // Cambia el texto del botón según el estado
+  btn.textContent = musicMuted ? "🔇 Mutear" : "🔊 Música";
+  
+  // Si la música ya se creó y está sonando, activa o desactiva el mute integrado
+  if (window.bgMusic) {
+    window.bgMusic.muted = musicMuted;
+  }
+}
+</script>
+
+</body>
+</html>
